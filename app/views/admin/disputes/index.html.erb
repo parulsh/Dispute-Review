@@ -1,0 +1,36 @@
+<h1>Dispute Queue</h1>
+
+<%= form_tag admin_disputes_path, method: :get, class: "form-inline mb-3" do %>
+  <div class="form-group mr-2">
+    <%= label_tag :status, "Filter by Status:" %>
+    <%= select_tag :status, options_for_select([["All", ""], *Dispute::STATUSES.map { |s| [s.titleize, s] }], params[:status]), class: "form-control ml-2" %>
+  </div>
+  <%= submit_tag "Filter", class: "btn btn-primary" %>
+<% end %>
+
+<table class="table">
+  <thead>
+    <tr>
+      <th>Dispute ID</th>
+      <th>Charge ID</th>
+      <th>Amount</th>
+      <th>Status</th>
+      <th>Opened At</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @disputes.each do |dispute| %>
+      <tr>
+        <td><%= link_to dispute.external_id, admin_dispute_path(dispute) %></td>
+        <td><%= dispute.charge&.external_id %></td>
+        <td><%= format_money(dispute.amount_cents, dispute.currency) %></td>
+        <td><%= dispute.status.titleize %></td>
+        <td><%= display_time_in_zone(dispute.opened_at) %></td>
+        <td><%= link_to "View", admin_dispute_path(dispute), class: "btn btn-sm btn-info" %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+
+<%= paginate @disputes %>

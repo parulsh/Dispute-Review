@@ -1,0 +1,97 @@
+<h1>Dispute #<%= @dispute.external_id %></h1>
+
+<p><strong>Charge ID:</strong> <%= @dispute.charge&.external_id %></p>
+<p><strong>Amount:</strong> <%= format_money(@dispute.amount_cents, @dispute.currency) %></p>
+<p><strong>Current Status:</strong> <%= @dispute.status.titleize %></p>
+<p><strong>Opened At:</strong> <%= display_time_in_zone(@dispute.opened_at) %></p>
+<p><strong>Closed At:</strong> <%= display_time_in_zone(@dispute.closed_at) if @dispute.closed_at %></p>
+<p><strong>Latest External Payload:</strong></p>
+<pre><%= JSON.pretty_generate(@dispute.external_payload) %></pre>
+
+<h2>Case Actions</h2>
+<% if @case_actions.any? %>
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Action</th>
+        <th>Actor</th>
+        <th>Note</th>
+        <th>Details</th>
+        <th>Occurred At</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @case_actions.each do |action| %>
+        <tr>
+          <td><%= action.action.titleize %></td>
+          <td><%= action.actor&.email || "System" %></td>
+          <td><%= action.note %></td>
+          <td><pre><%= JSON.pretty_generate(action.details) %></pre></td>
+          <td><%= display_time_in_zone(action.created_at) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p>No case actions recorded.</p>
+<% end %>
+
+<% if current_user&.admin? || current_user&.reviewer? %>
+  <h2>Update Dispute Status</h2>
+  <%= form_with model: @dispute, url: update_status_admin_dispute_path(@dispute), method: :patch, local: true do |form|
+    %>
+    <div class="form-group">
+      <%= form.label :status, "New Status" %>
+      <%= form.select :status, options_for_select(Dispute::STATUSES.map { |s| [s.titleize, s] }, @dispute.status), { include_blank: false }, { class: "form-control" } %>
+    </div>
+    <div class="form-group">
+      <%= form.label :note, "Note (required for some transitions, e.g., reopening)" %>
+      <%= form.text_area :note, class: "form-control" %>
+    </div>
+    <%= form.submit "Update Status", class: "btn btn-primary" %>
+  <% end %>
+<% end %>
+
+<h2>Evidence</h2>
+<% if current_user&.admin? || current_user&.reviewer? %>
+  <h3>Add New Evidence</h3>
+  <%= form_with model: [@dispute, @evidence], url: add_evidence_admin_dispute_path(@dispute), method: :post, local: true do |form|
+    %>
+    <div class="form-group">
+      <%= form.label :kind, "Type of Evidence" %>
+      <%= form.select :kind, options_for_select([["Note", "note"], ["File", "file"]]), { include_blank: false }, { class: "form-control" } %>
+    </div>
+    <div class="form-group">
+      <%= form.label :note, "Evidence Note" %>
+      <%= form.text_area :note, class: "form-control" %>
+    </div>
+    <div class="form-group">
+      <%= form.label :file_path, "Local File Path (for simulation)" %>
+      <%= form.text_field :file_path, class: "form-control" %>
+    </div>
+    <%= form.submit "Add Evidence", class: "btn btn-secondary mb-4" %>
+  <% end %>
+<% end %>
+
+<% if @evidence.any? %>
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Kind</th>
+        <th>Metadata</th>
+        <th>Attached At</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @evidence.each do |e| %>
+        <tr>
+          <td><%= e.kind.titleize %></td>
+          <td><pre><%= JSON.pretty_generate(e.metadata) %></pre></td>
+          <td><%= display_time_in_zone(e.created_at) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p>No evidence attached.</p>
+<% end %>
